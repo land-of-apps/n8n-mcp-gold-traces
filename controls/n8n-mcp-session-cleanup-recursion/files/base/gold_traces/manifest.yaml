@@ -1,0 +1,49 @@
+# Gold-traces manifest — gold_traces/manifest.yaml (managed by the appmap-gold-traces skill).
+#
+# One file describes the whole gold set for this project: HOW to record
+# (commands) and WHAT to record (entries). Paths are NOT configured — they are
+# derived from the layout: the record/appmap commands run from this file's
+# parent directory, and recordings are read from where the nearest-ancestor
+# appmap.yml puts them (its directory + its appmap_dir).
+
+schema_version: 2
+
+commands:
+  # vitest with the default launcher: npx appmap-node npx vitest run <files> -t <names>
+  framework: vitest
+  record_env:
+    # The default vitest config enables v8 coverage and fails the run on the
+    # coverage threshold; coverage is irrelevant to a recording.
+    FEATURE_TEST_COVERAGE: "false"
+    # The default config retries failing tests twice; a retry would record the
+    # same test twice into one file.
+    TEST_RETRY_ATTEMPTS: "0"
+
+# The curated recordings that form the behavior baseline. Each entry:
+#   feature      functional area name (used to group entries)
+#   test_file    the test file, relative to this file's parent dir
+#   test_name    the test title, matched as a vitest -t regex
+#   appmap_path  recording path relative to appmap_dir — from the engine's `discover`
+#   summary      short human context for what the trace demonstrates
+entries:
+  - feature: http-auth
+    test_file: tests/integration/http-server/session-lifecycle.test.ts
+    test_name: refuses a request without a bearer token and one with the wrong token
+    appmap_path: vitest/authentication/refuses_a_request_without_a_bearer_token_and_one_with_the_wrong_token.appmap.json
+    summary: POST /mcp without an Authorization header is refused before the token check runs; with a wrong bearer token the timing-safe compare (security.authentication) runs once and refuses. Neither attempt opens a session (GET /health lists none).
+  - feature: http-session
+    test_file: tests/integration/http-server/session-lifecycle.test.ts
+    test_name: refuses a request for a session id the server does not know
+    appmap_path: vitest/sessions/refuses_a_request_for_a_session_id_the_server_does_not_know.appmap.json
+    summary: An authenticated POST /mcp carrying a session id the server has no transport for is answered 400 "Session not found or expired" by handleRequest, without creating a session.
+
+# Not entered, on purpose. The same test file has four more tests that a team
+# writes as a matter of course for a server that holds sessions: create a session
+# and serve a follow-up request on it, close it with DELETE, let it expire, shut the
+# server down with several sessions open. All four pass. Their recordings are not
+# suitable as gold traces: each shows SingleSessionHTTPServer#removeSession nested
+# thousands of times inside itself (the transport's close handler calls
+# removeSession, which closes the transport again), so they are 9 to 50 MB, one of
+# them a different size on every run, and the AppMap CLI cannot build a sequence
+# diagram from them. One sanitized example is kept in gold_traces/rejected/. The
+# path stays uncovered until the cleanup stops calling itself.

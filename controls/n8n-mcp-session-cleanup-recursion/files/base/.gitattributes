@@ -1,0 +1,2 @@
+gold_traces/baseline/appmaps/**/*.appmap.json binary
+gold_traces/rejected/*.appmap.json binary

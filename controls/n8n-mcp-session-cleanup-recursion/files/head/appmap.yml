@@ -1,0 +1,27 @@
+# AppMap recording configuration (appmap-node). Recordings land in tmp/appmap/<framework>/.
+name: n8n-mcp
+language: javascript
+appmap_dir: tmp/appmap
+packages:
+  # The application's own code, recorded in full.
+  - path: src
+    exclude:
+      # Logger: called at every step of every request (a third of all calls in a
+      # recording) and adds repetition, not structure. Its behavior is covered by
+      # tests/logger.test.ts.
+      - src/utils/logger.ts
+    # Labels on the functions where the server's core behaviors are decided, so a
+    # review can interpret a change to them. They are applied here rather than as
+    # source comments because vitest's esbuild transform strips comments before
+    # appmap-node sees the code.
+    functions:
+      # Verifies the bearer token on POST /mcp.
+      - names: [timingSafeCompare]
+        labels: [security.authentication]
+      # Forgets a session and closes its connection; the session id is invalid afterwards.
+      - names: [removeSession]
+        labels: [http.session.clear]
+      # The periodic sweep that expires idle sessions. job.perform also keeps it a root
+      # in the compare digest, which otherwise only keeps HTTP requests.
+      - names: [cleanupExpiredSessions]
+        labels: [job.perform]

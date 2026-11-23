@@ -1,0 +1,82 @@
+# Gold-traces manifest — gold_traces/manifest.yaml (managed by the appmap-gold-traces skill).
+#
+# One file describes the whole gold set for this project: HOW to record
+# (commands) and WHAT to record (entries). Paths are NOT configured — they are
+# derived from the layout: the record/appmap commands run from this file's
+# parent directory, and recordings are read from where the nearest-ancestor
+# appmap.yml puts them (its directory + its appmap_dir).
+
+schema_version: 2
+
+commands:
+  # vitest with the default launcher: npx appmap-node npx vitest run <files> -t <names>
+  framework: vitest
+  record_env:
+    # The default vitest config enables v8 coverage and fails the run on the
+    # coverage threshold; coverage is irrelevant to a recording.
+    FEATURE_TEST_COVERAGE: "false"
+    # The default config retries failing tests twice; a retry would record the
+    # same test twice into one file.
+    TEST_RETRY_ATTEMPTS: "0"
+
+# The curated recordings that form the behavior baseline. Each entry:
+#   feature      functional area name (used to group entries)
+#   test_file    the test file, relative to this file's parent dir
+#   test_name    the test title, matched as a vitest -t regex
+#   appmap_path  recording path relative to appmap_dir — from the engine's `discover`
+#   summary      short human context for what the trace demonstrates
+entries:
+  - feature: http-auth
+    test_file: tests/integration/http-server/session-lifecycle.test.ts
+    test_name: refuses a request without a bearer token and one with the wrong token
+    appmap_path: vitest/authentication/refuses_a_request_without_a_bearer_token_and_one_with_the_wrong_token.appmap.json
+    summary: POST /mcp without an Authorization header is refused before the token check runs; with a wrong bearer token the timing-safe compare (security.authentication) runs once and refuses. Neither attempt opens a session (GET /health lists none).
+  - feature: http-session
+    test_file: tests/integration/http-server/session-lifecycle.test.ts
+    test_name: refuses a request for a session id the server does not know
+    appmap_path: vitest/sessions/refuses_a_request_for_a_session_id_the_server_does_not_know.appmap.json
+    summary: An authenticated POST /mcp carrying a session id the server has no transport for is answered 400 "Session not found or expired" by handleRequest, without creating a session.
+
+  - feature: session-restoration
+    test_file: tests/integration/http-server/session-restoration.test.ts
+    test_name: asks the hook for a session it does not know and rebuilds it when the hook remembers it
+    appmap_path: vitest/asks_the_hook_for_a_session_it_does_not_know_and_rebuilds_it_when_the_hook_remembers_it.appmap.json
+    summary: Over a real connection, POST /mcp for a forgotten session id runs restoreSessionWithRetry, the hook returns the saved context, validateInstanceContext accepts it, createSession rebuilds the MCP server and transport, and the request is handed to the rebuilt transport. The recorded HTTP response shows what that transport answered.
+  - feature: session-restoration
+    test_file: tests/integration/http-server/session-restoration.test.ts
+    test_name: refuses a request for a session the hook does not remember
+    appmap_path: vitest/refuses_a_request_for_a_session_the_hook_does_not_remember.appmap.json
+    summary: The hook is asked and returns null, so the request is refused 400 "Session not found or expired" and no session is created. The negative branch of restoration.
+  - feature: session-restoration
+    test_file: tests/integration/http-server/session-restoration.test.ts
+    test_name: closes a restored session on DELETE
+    appmap_path: vitest/closes_a_restored_session_on_DELETE.appmap.json
+    summary: A session rebuilt through the hook is closed with DELETE /mcp (removeSession, http.session.clear) and disappears from GET /health.
+  - feature: session-restoration
+    test_file: tests/integration/http-server/session-restoration.test.ts
+    test_name: shuts down with several restored sessions open, as after a restart
+    appmap_path: vitest/shuts_down_with_several_restored_sessions_open,_as_after_a_restart.appmap.json
+    summary: Three sessions are rebuilt through the hook, then shutdown removes each in turn and closes the listener. The restart scenario the feature exists for.
+  - feature: session-api
+    test_file: tests/unit/session-management-api.test.ts
+    test_name: should support session lifecycle workflow
+    appmap_path: vitest/Integration_workflows/should_support_session_lifecycle_workflow_(create_→_get_→_delete).appmap.json
+    summary: The engine's public API restores a session by id (restoreSession, manuallyRestoreSession, createSession), reads its state (getSessionState) and deletes it (deleteSession, manuallyDeleteSession). The change's own test, in process.
+  - feature: session-restoration
+    test_file: tests/integration/session-lifecycle-retry.test.ts
+    test_name: should retry transient failures and eventually succeed
+    appmap_path: vitest/Phase_4-_Retry_Policy/should_retry_transient_failures_and_eventually_succeed.appmap.json
+    summary: restoreSessionWithRetry calls the hook again after a transient failure, with the timeout helper around each attempt, and restores on the second try. The change's own test, driving the engine with a stand-in request and response.
+
+# Not entered, on purpose. The same test file has four more tests that a team
+# writes as a matter of course for a server that holds sessions: create a session
+# and serve a follow-up request on it, close it with DELETE, let it expire, shut the
+# server down with several sessions open. All four pass. Their recordings are not
+# suitable as gold traces: each shows SingleSessionHTTPServer#removeSession nested
+# thousands of times inside itself (the transport's close handler calls
+# removeSession, which closes the transport again), so they are 9 to 50 MB, one of
+# them a different size on every run, and the AppMap CLI cannot build a sequence
+# diagram from them. One sanitized example is kept in gold_traces/rejected/. The
+# path stays uncovered until the cleanup stops calling itself. The same four tests
+# recorded on this commit show the same shape, with six unhandled stack-overflow
+# rejections reported by vitest at the end of the run.
