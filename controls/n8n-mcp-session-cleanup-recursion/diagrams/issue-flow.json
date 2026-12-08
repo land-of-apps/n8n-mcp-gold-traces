@@ -1,0 +1,36 @@
+{
+ "title": "What goes wrong",
+ "steps": [
+  {
+   "title": "A client ends its session",
+   "sub": "DELETE /mcp"
+  },
+  {
+   "title": "removeSession closes the session's transport",
+   "sub": ""
+  },
+  {
+   "title": "The transport's close handler calls removeSession",
+   "sub": "Which closes the transport again\u2026",
+   "tone": "bad"
+  },
+  {
+   "title": "3,430 levels later the stack runs out",
+   "sub": "\"Maximum call stack size exceeded\"",
+   "tone": "bad"
+  }
+ ],
+ "looks": {
+  "title": "What the test reports",
+  "value": "Passed",
+  "sub": "The overflow escapes as an async rejection",
+  "tone": "good"
+ },
+ "actual": {
+  "title": "Actual outcome",
+  "value": "Stack overflow",
+  "sub": "A restart closing many sessions crashes the server",
+  "tone": "bad"
+ },
+ "caption": "From the recording kept in gold_traces/rejected/ (the session lifecycle test). It is too deep to diagram whole; the diagram below shows the first six levels."
+}

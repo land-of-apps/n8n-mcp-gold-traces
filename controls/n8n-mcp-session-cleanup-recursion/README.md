@@ -1,6 +1,33 @@
 # n8n-mcp: The cleanup that cleaned itself up, forever
 
-    track          control, known defect, HEAD introduced it; replayed as if reviewing the PR
+<!-- cover:start -->
+## At a glance
+
+n8n-mcp is an MCP server that lets AI assistants work with n8n automation workflows. Closing a session closes its network transport, and the transport's close handler closes the session again, so the two call each other until the program runs out of stack. One ordinary DELETE of a session nests `removeSession` 3,430 times; a container restart, where every connection closes at once, crashes the server. **Resiliency, other I/O.** Control case: introduced by the merge under review (HEAD e11a885b0).
+
+![What goes wrong](diagrams/issue-flow.svg)
+
+## What the recordings show
+
+Every call, query and exception below is from the AppMap recordings committed in this folder. The boxes quote the source line behind each step. Drawn with the `appmap-diagram` skill from getappmap/skills; the notes behind them are in [`diagrams/`](diagrams/), so they can be drawn again.
+
+**One DELETE, recorded** (first 6 of 3,430 nested calls): `removeSession` calls itself through the transport's close handler, and nothing stops it. The full 1.9 MB recording is in `files/base/gold_traces/rejected/`.
+
+![sequence-recursion](diagrams/sequence-recursion.png)
+
+## Reproduce it
+
+```sh
+./reproduce.sh            # rebuild both commits and compare the committed recordings
+RECORD=1 ./reproduce.sh   # also re-run the tests and re-record
+```
+
+Full requirements and steps: [Reproduce the review](#reproduce-the-review).
+
+---
+<!-- cover:end -->
+
+track          control, known defect, HEAD introduced it; replayed as if reviewing the PR
     upstream       czlonkowski/n8n-mcp
     what it is     Server that lets AI assistants drive n8n workflow automation
     stack          TypeScript, Node, SQLite (a local file database, no server)

@@ -1,0 +1,27 @@
+{
+ "title": "One session close (excerpt)",
+ "subtitle": "removeSession calls itself through the transport's close handler.",
+ "pageTitle": "One session close (excerpt)",
+ "setup": false,
+ "notes": [
+  {
+   "end": "removeSession#6",
+   "kind": "error",
+   "lines": [
+    "\u20263,424 more levels, then stack overflow"
+   ]
+  }
+ ],
+ "hide": [
+  "isValidSessionId",
+  "isValidSessionId#1",
+  "isValidSessionId#2"
+ ],
+ "laneLabels": {
+  "package:src": {
+   "sub": "SingleSessionHTTPServer"
+  }
+ },
+ "rootLaneName": "API client",
+ "expand": []
+}
